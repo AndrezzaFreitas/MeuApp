@@ -1,3 +1,4 @@
+//HomeScreen.js
 import { useState } from "react";
 import { StatusBar } from "expo-status-bar";
 
@@ -13,12 +14,16 @@ import {
 // IMPORTANDO ESTILOS E CORES
 import { styles } from "../styles";
 import { colors } from "../colors";
+import { salvarRegistro } from "../services/historicoStorage";
 
 export default function HomeScreen({ navigation }) {
   // ESTADOS
   const [nome, setNome] = useState("");
   const [contador, setContador] = useState(0);
   const [temaAtual, setTemaAtual] = useState("light");
+
+  const [mensagemSalvamento, setMensagemSalvamento] = useState("");
+  const [salvando, setSalvando] = useState(false);
 
   // TEMA ATUAL
   const tema = colors[temaAtual] || colors.light;
@@ -51,6 +56,43 @@ export default function HomeScreen({ navigation }) {
       meta,
       temaAtual,
     });
+  };
+
+  // =======================================
+  // SALVAR RESULTADO NO HISTÓRICO
+  // =======================================
+
+  const salvarNoHistorico = async () => {
+    setSalvando(true);
+    setMensagemSalvamento("");
+
+    try {
+      // Criando o registro que será armazenado
+      const registro = {
+        id: Date.now().toString(),
+
+        nome: nome.trim() || "Estudante",
+
+        contador: contador,
+
+        meta: meta,
+
+        progresso: Math.round(progresso),
+
+        data: new Date().toISOString(),
+      };
+
+      // Enviando o registro para o armazenamento local
+      await salvarRegistro(registro);
+
+      setMensagemSalvamento("Resultado salvo no histórico!");
+    } catch (erro) {
+      console.error("Erro ao salvar:", erro);
+
+      setMensagemSalvamento("Não foi possível salvar o resultado.");
+    } finally {
+      setSalvando(false);
+    }
   };
 
   return (
@@ -207,6 +249,57 @@ export default function HomeScreen({ navigation }) {
             onPress={abrirResumo}
           >
             <Text style={styles.textoBotao}>Ver resumo da meta</Text>
+          </Pressable>
+
+          {/* BOTÃO SALVAR RESULTADO */}
+
+          <Pressable
+            disabled={salvando}
+            style={[
+              styles.botao,
+              {
+                flex: 0,
+                width: "100%",
+                backgroundColor: colors.success,
+                marginTop: 10,
+              },
+            ]}
+            onPress={salvarNoHistorico}
+          >
+            <Text style={styles.textoBotao}>
+              {salvando ? "Salvando..." : "Salvar resultado"}
+            </Text>
+          </Pressable>
+
+          {/* MENSAGEM DE CONFIRMAÇÃO */}
+
+          {mensagemSalvamento !== "" && (
+            <Text
+              style={{
+                textAlign: "center",
+                marginTop: 10,
+                color: tema.text,
+              }}
+            >
+              {mensagemSalvamento}
+            </Text>
+          )}
+
+          {/* BOTÃO ABRIR HISTÓRICO */}
+
+          <Pressable
+            style={[
+              styles.botao,
+              {
+                flex: 0,
+                width: "100%",
+                backgroundColor: colors.purple,
+                marginTop: 10,
+              },
+            ]}
+            onPress={() => navigation.navigate("Historico")}
+          >
+            <Text style={styles.textoBotao}>Ver histórico</Text>
           </Pressable>
         </View>
 
