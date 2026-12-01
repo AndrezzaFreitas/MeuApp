@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+
 import {
   View,
   Text,
@@ -7,96 +8,134 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
+
 import { useFocusEffect } from "@react-navigation/native";
 
-// IMPORTANDO AS CORES
+import { useSQLiteContext } from "expo-sqlite";
+
 import { colors } from "../colors";
 
-// IMPORTANDO AS FUNÇÕES DE ARMAZENAMENTO
 import {
   listarHistorico,
   excluirRegistro,
   limparHistorico,
-} from "../services/historicoStorage";
+} from "../services/database";
 
 export default function HistoricoScreen() {
+  // CONECTANDO AO BANCO
+  const db = useSQLiteContext();
+
   // ESTADOS
   const [historico, setHistorico] = useState([]);
+
   const [carregando, setCarregando] = useState(true);
 
-  // CARREGAR OS REGISTROS
+  // ==================================
+  // CARREGAR HISTÓRICO DO SQLITE
+  // ==================================
+
+  const carregarHistorico = async () => {
+    try {
+      setCarregando(true);
+
+      const dados = await listarHistorico(db);
+
+      setHistorico(dados);
+    } catch (erro) {
+      console.error(erro);
+
+      Alert.alert("Erro", "Não foi possível carregar o histórico.");
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  // ATUALIZAR AO ABRIR A TELA
   useFocusEffect(
     useCallback(() => {
-      let ativo = true;
-
-      async function carregarHistorico() {
-        try {
-          if (historico.length === 0) {
-            setCarregando(true);
-          }
-
-          const dados = await listarHistorico();
-
-          if (ativo) {
-            setHistorico(Array.isArray(dados) ? dados : []);
-          }
-        } catch (erro) {
-          console.error("Erro ao carregar:", erro);
-
-          if (ativo) {
-            Alert.alert("Erro", "Não foi possível carregar o histórico.");
-          }
-        } finally {
-          if (ativo) {
-            setCarregando(false);
-          }
-        }
-      }
-
       carregarHistorico();
-
-      return () => {
-        ativo = false;
-      };
-    }, [historico.length]),
+    }, [db]),
   );
 
+  // ==================================
   // FORMATAR DATA
+  // ==================================
+
   const formatarData = (data) => {
-    if (!data) return "Sem data";
-    const dataObj = new Date(data);
-    if (Number.isNaN(dataObj.getTime())) {
-      return String(data);
-    }
-    return dataObj.toLocaleString("pt-BR");
+    return new Date(data).toLocaleString("pt-BR");
   };
 
+  // ==================================
   // EXCLUIR UM REGISTRO
-  const removerRegistro = async (id) => {
-    try {
-      const atualizado = await excluirRegistro(id);
+  // ==================================
 
-      setHistorico(atualizado);
-    } catch (erro) {
-      console.error("Erro ao excluir:", erro);
+  const removerRegistro = (id) => {
+    Alert.alert(
+      "Excluir registro",
+      "Deseja realmente excluir este registro?",
 
-      Alert.alert("Erro", "Não foi possível excluir o registro.");
-    }
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+
+        {
+          text: "Excluir",
+          style: "destructive",
+
+          onPress: async () => {
+            try {
+              await excluirRegistro(db, id);
+
+              await carregarHistorico();
+            } catch (erro) {
+              Alert.alert("Erro", "Não foi possível excluir.");
+            }
+          },
+        },
+      ],
+    );
   };
 
+  // ==================================
   // LIMPAR TODO O HISTÓRICO
-  const apagarTudo = async () => {
-    try {
-      await limparHistorico();
-      setHistorico([]);
-    } catch (erro) {
-      console.error("Erro ao limpar:", erro);
-      Alert.alert("Erro", "Não foi possível limpar o histórico.");
-    }
+  // ==================================
+
+  const apagarTudo = () => {
+    Alert.alert(
+      "Limpar histórico",
+      "Deseja apagar todos os registros?",
+
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+
+        {
+          text: "Apagar tudo",
+          style: "destructive",
+
+          onPress: async () => {
+            try {
+              await limparHistorico(db);
+
+              setHistorico([]);
+            } catch (erro) {
+              Alert.alert("Erro", "Não foi possível limpar o histórico.");
+            }
+          },
+        },
+      ],
+    );
   };
 
-  // MODELO VISUAL DE CADA REGISTRO
-  const renderItem = ({ item, index }) => (
+  // ==================================
+  // APRESENTAR CADA REGISTRO
+  // ==================================
+
+  const renderItem = ({ item }) => (
     <View
       style={{
         backgroundColor: "#FFFFFF",
@@ -133,6 +172,8 @@ export default function HistoricoScreen() {
         Data: {formatarData(item.data)}
       </Text>
 
+      {/* BOTÃO EXCLUIR */}
+
       <Pressable
         style={{
           backgroundColor: colors.danger,
@@ -141,7 +182,7 @@ export default function HistoricoScreen() {
           marginTop: 12,
           alignItems: "center",
         }}
-        onPress={() => removerRegistro(item.id ?? index)}
+        onPress={() => removerRegistro(item.id)}
       >
         <Text
           style={{
@@ -155,7 +196,10 @@ export default function HistoricoScreen() {
     </View>
   );
 
-  // INTERFACE PRINCIPAL
+  // ==================================
+  // INTERFACE DA TELA
+  // ==================================
+
   return (
     <View
       style={{
@@ -181,7 +225,7 @@ export default function HistoricoScreen() {
       ) : (
         <FlatList
           data={historico}
-          keyExtractor={(item, index) => String(item?.id ?? index)}
+          keyExtractor={(item) => String(item.id)}
           renderItem={renderItem}
           ListEmptyComponent={
             <Text
@@ -197,7 +241,8 @@ export default function HistoricoScreen() {
         />
       )}
 
-      {/* BOTÃO PARA LIMPAR O HISTÓRICO */}
+      {/* BOTÃO LIMPAR HISTÓRICO */}
+
       {!carregando && historico.length > 0 && (
         <Pressable
           style={{

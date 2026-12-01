@@ -14,9 +14,11 @@ import {
 // IMPORTANDO ESTILOS E CORES
 import { styles } from "../styles";
 import { colors } from "../colors";
-import { salvarRegistro } from "../services/historicoStorage";
+import { useSQLiteContext } from "expo-sqlite";
+import { salvarRegistro } from "../services/database";
 
 export default function HomeScreen({ navigation }) {
+  const db = useSQLiteContext();
   // ESTADOS
   const [nome, setNome] = useState("");
   const [contador, setContador] = useState(0);
@@ -64,13 +66,12 @@ export default function HomeScreen({ navigation }) {
 
   const salvarNoHistorico = async () => {
     setSalvando(true);
+
     setMensagemSalvamento("");
 
     try {
-      // Criando o registro que será armazenado
+      // CRIANDO O REGISTRO
       const registro = {
-        id: Date.now().toString(),
-
         nome: nome.trim() || "Estudante",
 
         contador: contador,
@@ -82,14 +83,16 @@ export default function HomeScreen({ navigation }) {
         data: new Date().toISOString(),
       };
 
-      // Enviando o registro para o armazenamento local
-      await salvarRegistro(registro);
+      // SALVANDO DIRETAMENTE NO SQLITE
+      const id = await salvarRegistro(db, registro);
 
-      setMensagemSalvamento("Resultado salvo no histórico!");
+      console.log("Registro salvo. ID:", id);
+
+      setMensagemSalvamento("Resultado salvo no banco de dados!");
     } catch (erro) {
-      console.error("Erro ao salvar:", erro);
+      console.error("Erro ao salvar no SQLite:", erro);
 
-      setMensagemSalvamento("Não foi possível salvar o resultado.");
+      setMensagemSalvamento("Erro ao salvar resultado.");
     } finally {
       setSalvando(false);
     }
