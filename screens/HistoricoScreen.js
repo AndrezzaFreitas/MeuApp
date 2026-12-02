@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-
 import {
   View,
   Text,
@@ -8,53 +7,45 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
-
 import { useFocusEffect } from "@react-navigation/native";
-
 import { useSQLiteContext } from "expo-sqlite";
-
 import { colors } from "../colors";
-
 import {
   listarHistorico,
   excluirRegistro,
   limparHistorico,
 } from "../services/database";
 
-export default function HistoricoScreen() {
+export default function HistoricoScreen({ navigation }) {
   // CONECTANDO AO BANCO
   const db = useSQLiteContext();
 
   // ESTADOS
   const [historico, setHistorico] = useState([]);
-
   const [carregando, setCarregando] = useState(true);
 
   // ==================================
   // CARREGAR HISTÓRICO DO SQLITE
   // ==================================
 
-  const carregarHistorico = async () => {
+  const carregarHistorico = useCallback(async () => {
     try {
       setCarregando(true);
-
       const dados = await listarHistorico(db);
-
       setHistorico(dados);
     } catch (erro) {
       console.error(erro);
-
       Alert.alert("Erro", "Não foi possível carregar o histórico.");
     } finally {
       setCarregando(false);
     }
-  };
+  }, [db]);
 
   // ATUALIZAR AO ABRIR A TELA
   useFocusEffect(
     useCallback(() => {
       carregarHistorico();
-    }, [db]),
+    }, [carregarHistorico]),
   );
 
   // ==================================
@@ -70,32 +61,24 @@ export default function HistoricoScreen() {
   // ==================================
 
   const removerRegistro = (id) => {
-    Alert.alert(
-      "Excluir registro",
-      "Deseja realmente excluir este registro?",
-
-      [
-        {
-          text: "Cancelar",
-          style: "cancel",
+    Alert.alert("Excluir registro", "Deseja realmente excluir este registro?", [
+      {
+        text: "Cancelar",
+        style: "cancel",
+      },
+      {
+        text: "Excluir",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await excluirRegistro(db, id);
+            await carregarHistorico();
+          } catch (erro) {
+            Alert.alert("Erro", "Não foi possível excluir.");
+          }
         },
-
-        {
-          text: "Excluir",
-          style: "destructive",
-
-          onPress: async () => {
-            try {
-              await excluirRegistro(db, id);
-
-              await carregarHistorico();
-            } catch (erro) {
-              Alert.alert("Erro", "Não foi possível excluir.");
-            }
-          },
-        },
-      ],
-    );
+      },
+    ]);
   };
 
   // ==================================
@@ -103,32 +86,24 @@ export default function HistoricoScreen() {
   // ==================================
 
   const apagarTudo = () => {
-    Alert.alert(
-      "Limpar histórico",
-      "Deseja apagar todos os registros?",
-
-      [
-        {
-          text: "Cancelar",
-          style: "cancel",
+    Alert.alert("Limpar histórico", "Deseja apagar todos os registros?", [
+      {
+        text: "Cancelar",
+        style: "cancel",
+      },
+      {
+        text: "Apagar tudo",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await limparHistorico(db);
+            setHistorico([]);
+          } catch (erro) {
+            Alert.alert("Erro", "Não foi possível limpar o histórico.");
+          }
         },
-
-        {
-          text: "Apagar tudo",
-          style: "destructive",
-
-          onPress: async () => {
-            try {
-              await limparHistorico(db);
-
-              setHistorico([]);
-            } catch (erro) {
-              Alert.alert("Erro", "Não foi possível limpar o histórico.");
-            }
-          },
-        },
-      ],
-    );
+      },
+    ]);
   };
 
   // ==================================
@@ -172,8 +147,33 @@ export default function HistoricoScreen() {
         Data: {formatarData(item.data)}
       </Text>
 
-      {/* BOTÃO EXCLUIR */}
+      {/* BOTÃO EDITAR REGISTRO */}
 
+      <Pressable
+        style={{
+          backgroundColor: "#2563EB",
+          padding: 10,
+          borderRadius: 8,
+          marginTop: 10,
+          alignItems: "center",
+        }}
+        onPress={() =>
+          navigation.navigate("EditarRegistro", {
+            registro: item,
+          })
+        }
+      >
+        <Text
+          style={{
+            color: "#FFFFFF",
+            fontWeight: "bold",
+          }}
+        >
+          Editar registro
+        </Text>
+      </Pressable>
+
+      {/* BOTÃO EXCLUIR */}
       <Pressable
         style={{
           backgroundColor: colors.danger,
@@ -192,6 +192,15 @@ export default function HistoricoScreen() {
         >
           Excluir registro
         </Text>
+      </Pressable>
+      <Pressable
+        onPress={() =>
+          navigation.navigate("EditarRegistro", {
+            registro: item,
+          })
+        }
+      >
+        <Text>Editar registro</Text>
       </Pressable>
     </View>
   );
@@ -242,7 +251,6 @@ export default function HistoricoScreen() {
       )}
 
       {/* BOTÃO LIMPAR HISTÓRICO */}
-
       {!carregando && historico.length > 0 && (
         <Pressable
           style={{
